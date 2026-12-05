@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Login to your Nyansapo account.">
+    <title>Login | Nyansapo</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="menu.js" defer></script>
+    <script src="auth.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap header-row">
+            <a class="brand" href="index.html">
+                <span class="brand-mark" aria-hidden="true">♻</span> Nyansapo
+            </a>
+            <button id="menu-button" class="menu-button" type="button"
+                aria-expanded="false" aria-controls="navigation" hidden>Menu</button>
+            <nav id="navigation" aria-label="Main navigation">
+                <a href="index.html#how-it-works">How it works</a>
+                <a href="index.html#questions">FAQs</a>
+                <a href="index.html#availability">Find a collector</a>
+                <a href="login.html">Login</a>
+                <a class="button button-small" href="signup.html">Sign up</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" class="wrap auth-page">
+        <section class="auth-card" aria-labelledby="page-title">
+            <h1 id="page-title">Welcome back</h1>
+            <p class="intro">Login to see your next pickup and manage your plan.</p>
+
+            <!-- Later: PHP will check these fields in login.php against the users table in MySQL. -->
+            <form id="login-form" action="login.php" method="post" novalidate>
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+                <p id="form-message" class="form-message" role="alert"></p>
+                <button class="button" type="submit">Login</button>
+            </form>
+
+            <p class="switch-link">New to Nyansapo? <a href="signup.html">Sign up</a></p>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap footer-row">
+            <a class="brand" href="index.html">Nyansapo</a>
+            <p>Household waste collection</p>
+        </div>
+    </footer>
+</body>
+</html>

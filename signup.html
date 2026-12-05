@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create a Nyansapo account to choose a waste collection plan.">
+    <title>Sign up | Nyansapo</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="menu.js" defer></script>
+    <script src="auth.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap header-row">
+            <a class="brand" href="index.html">
+                <span class="brand-mark" aria-hidden="true">♻</span> Nyansapo
+            </a>
+            <button id="menu-button" class="menu-button" type="button"
+                aria-expanded="false" aria-controls="navigation" hidden>Menu</button>
+            <nav id="navigation" aria-label="Main navigation">
+                <a href="index.html#how-it-works">How it works</a>
+                <a href="index.html#questions">FAQs</a>
+                <a href="index.html#availability">Find a collector</a>
+                <a href="login.html">Login</a>
+                <a class="button button-small" href="signup.html">Sign up</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" class="wrap auth-page">
+        <section class="auth-card" aria-labelledby="page-title">
+            <h1 id="page-title">Create your account</h1>
+            <p class="intro">Sign up to choose a collection plan and arrange pickups for your home.</p>
+
+            <!-- Later: PHP will receive these fields in signup.php and save them in MySQL. -->
+            <form id="signup-form" action="signup.php" method="post" novalidate>
+                <div class="field-row">
+                    <div>
+                        <label for="first_name">First name</label>
+                        <input id="first_name" name="first_name" autocomplete="given-name" maxlength="50" required>
+                    </div>
+                    <div>
+                        <label for="surname">Surname</label>
+                        <input id="surname" name="surname" autocomplete="family-name" maxlength="50" required>
+                    </div>
+                </div>
+
+                <label for="phone">Phone number</label>
+                <input id="phone" name="phone" type="tel" placeholder="0201234567" autocomplete="tel" maxlength="10" required>
+
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" maxlength="100" required>
+
+                <div class="field-row">
+                    <div>
+                        <label for="house_number">House number</label>
+                        <input id="house_number" name="house_number" placeholder="49A" maxlength="20" required>
+                    </div>
+                    <div>
+                        <label for="street">Street</label>
+                        <input id="street" name="street" maxlength="100" required>
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <div>
+                        <label for="town">Town</label>
+                        <input id="town" name="town" maxlength="60" required>
+                    </div>
+                    <div>
+                        <label for="region">Region</label>
+                        <input id="region" name="region" placeholder="Greater Accra" maxlength="60" required>
+                    </div>
+                </div>
+
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+
+                <label for="confirm_password">Confirm password</label>
+                <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
+
+                <p id="form-message" class="form-message" role="alert"></p>
+                <button class="button" type="submit">Sign up</button>
+            </form>
+
+            <p class="switch-link">Already have an account? <a href="login.html">Login</a></p>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap footer-row">
+            <a class="brand" href="index.html">Nyansapo</a>
+            <p>Household waste collection</p>
+        </div>
+    </footer>
+</body>
+</html>

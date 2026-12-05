@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Find waste collectors, compare collection plans and arrange household pickups with Nyansapo.">
+    <title>Nyansapo | Household Waste Collection</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="menu.js" defer></script>
+    <script src="home.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="wrap header-row">
+            <a class="brand" href="index.html">
+                <span class="brand-mark" aria-hidden="true">♻</span> Nyansapo
+            </a>
+            <button id="menu-button" class="menu-button" type="button"
+                aria-expanded="false" aria-controls="navigation" hidden>Menu</button>
+            <nav id="navigation" aria-label="Main navigation">
+                <a href="#how-it-works">How it works</a>
+                <a href="#questions">FAQs</a>
+                <a href="#availability">Find a collector</a>
+                <a href="login.html">Login</a>
+                <a class="button button-small" href="signup.html">Sign up</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main">
+        <section class="wrap hero" aria-labelledby="hero-title">
+            <div class="hero-copy">
+                <p class="eyebrow">Household waste collection</p>
+                <h1 id="hero-title">Waste pickup,<br><em>made simple.</em></h1>
+                <p class="intro">Find a waste collector near you, compare pickup plans, and choose a collection schedule that works for your household.</p>
+                <form id="availability" class="availability" method="get">
+                    <label for="area">Your neighbourhood</label>
+                    <div class="search-row">
+                        <input id="area" name="area" placeholder="e.g. Osu" maxlength="80" required>
+                        <button class="button" type="submit">Check area <span aria-hidden="true">↗</span></button>
+                    </div>
+                    <p class="form-note">Try a sample search using Osu, East Legon, or Madina.</p>
+                </form>
+            </div>
+            <img class="hero-image" src="images/hero.webp" width="768" height="512"
+                alt="A waste collection worker rolling a green bin outside a Ghanaian home">
+        </section>
+
+        <section class="wrap results" id="results" aria-labelledby="results-title" hidden>
+            <h2 id="results-title">Collection plans</h2>
+            <p id="result-status" role="status"></p>
+            <div class="plan-grid" id="plan-list"></div>
+            <form id="pickup-form" class="pickup-form" method="post" hidden>
+                <h3 id="pickup-title" tabindex="-1">Preview a pickup request</h3>
+                <label for="pickup-date">Preferred pickup date</label>
+                <input id="pickup-date" name="pickup_date" type="date" required>
+                <button class="button" type="submit">Preview request</button>
+            </form>
+        </section>
+
+        <section class="wrap steps-section" id="how-it-works" aria-labelledby="steps-title">
+            <h2 id="steps-title">From your doorstep to pickup</h2>
+            <div class="steps">
+                <article class="step">
+                    <img src="images/collector.webp" width="768" height="512" alt="" loading="lazy">
+                    <div class="step-copy">
+                        <h3>Find a collector</h3>
+                        <p>Start with your neighbourhood to see which collectors serve your area.</p>
+                    </div>
+                </article>
+                <article class="step">
+                    <img src="images/plans.webp" width="768" height="512" alt="" loading="lazy">
+                    <div class="step-copy">
+                        <h3>Compare plans</h3>
+                        <p>Compare pickup frequency, accepted waste types, and price before choosing a plan.</p>
+                    </div>
+                </article>
+                <article class="step">
+                    <img src="images/pickup.webp" width="768" height="512" alt="" loading="lazy">
+                    <div class="step-copy">
+                        <h3>Arrange a pickup</h3>
+                        <p>Select a plan and choose a preferred date for your pickup request.</p>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="faq-section" id="questions" aria-labelledby="faq-title">
+            <div class="wrap faq-layout">
+                <h2 id="faq-title">Frequently asked questions</h2>
+                <div>
+                    <details>
+                        <summary>How do I check if my area is covered?</summary>
+                        <p>Enter your neighbourhood at the top of the page. This demo contains sample plans for Osu, East Legon, and Madina.</p>
+                    </details>
+                    <details>
+                        <summary>What waste can I put out for pickup?</summary>
+                        <p>Check the waste type listed on each plan. A collector may accept general household waste, sorted recyclables, or both.</p>
+                    </details>
+                    <details>
+                        <summary>Does the pickup preview place a booking?</summary>
+                        <p>The preview shows the details of a sample request. Live bookings will be available when the booking backend is connected.</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap footer-row">
+            <a class="brand" href="index.html">Nyansapo</a>
+            <p>Household waste collection</p>
+        </div>
+    </footer>
+</body>
+</html>
