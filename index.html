@@ -7,6 +7,7 @@
     <title>Nyansapo | Household Waste Collection</title>
     <link rel="stylesheet" href="style.css">
     <script src="menu.js" defer></script>
+    <script src="session.js" defer></script>
     <script src="home.js" defer></script>
 </head>
 <body>
@@ -40,7 +41,7 @@
                         <input id="area" name="area" placeholder="e.g. Osu" maxlength="80" required>
                         <button class="button" type="submit">Check area <span aria-hidden="true">↗</span></button>
                     </div>
-                    <p class="form-note">Try a sample search using Osu, East Legon, or Madina.</p>
+                    <p class="form-note">Try searching for Osu, East Legon, or Madina.</p>
                 </form>
             </div>
             <img class="hero-image" src="images/hero.webp" width="768" height="512"
@@ -52,10 +53,10 @@
             <p id="result-status" role="status"></p>
             <div class="plan-grid" id="plan-list"></div>
             <form id="pickup-form" class="pickup-form" method="post" hidden>
-                <h3 id="pickup-title" tabindex="-1">Preview a pickup request</h3>
-                <label for="pickup-date">Preferred pickup date</label>
+                <h3 id="pickup-title" tabindex="-1">Choose a start date</h3>
+                <label for="pickup-date">Start date</label>
                 <input id="pickup-date" name="pickup_date" type="date" required>
-                <button class="button" type="submit">Preview request</button>
+                <button class="button" type="submit">Subscribe</button>
             </form>
         </section>
 
@@ -73,14 +74,14 @@
                     <img src="images/plans.webp" width="768" height="512" alt="" loading="lazy">
                     <div class="step-copy">
                         <h3>Compare plans</h3>
-                        <p>Compare pickup frequency, accepted waste types, and price before choosing a plan.</p>
+                        <p>See the types of waste we collect before choosing what to put out.</p>
                     </div>
                 </article>
                 <article class="step">
                     <img src="images/pickup.webp" width="768" height="512" alt="" loading="lazy">
                     <div class="step-copy">
                         <h3>Arrange a pickup</h3>
-                        <p>Select a plan and choose a preferred date for your pickup request.</p>
+                        <p>Select a plan and choose the date you want it to start.</p>
                     </div>
                 </article>
             </div>
@@ -92,15 +93,15 @@
                 <div>
                     <details>
                         <summary>How do I check if my area is covered?</summary>
-                        <p>Enter your neighbourhood at the top of the page. This demo contains sample plans for Osu, East Legon, and Madina.</p>
+                        <p>Enter your neighbourhood at the top of the page. We show the plans from companies that work in your area. You can try Osu, East Legon, or Madina.</p>
                     </details>
                     <details>
                         <summary>What waste can I put out for pickup?</summary>
-                        <p>Check the waste type listed on each plan. A collector may accept general household waste, sorted recyclables, or both.</p>
+                        <p>When you order a pickup you choose the waste type: household waste, recyclables, or garden waste.</p>
                     </details>
                     <details>
-                        <summary>Does the pickup preview place a booking?</summary>
-                        <p>The preview shows the details of a sample request. Live bookings will be available when the booking backend is connected.</p>
+                        <summary>Do I need an account to choose a plan?</summary>
+                        <p>Yes. Sign up or login first, then choose a plan and a start date. You can also order extra pickups from your dashboard.</p>
                     </details>
                 </div>
             </div>

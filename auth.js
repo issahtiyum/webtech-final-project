@@ -1,7 +1,6 @@
 // Checks the sign up and login forms before they are sent.
-// Set this to true once signup.php and login.php exist.
-// Then the browser will send the form to PHP after the checks pass.
-const backendReady = false;
+// signup.php and login.php exist now, so the form goes to PHP after the checks pass.
+const backendReady = true;
 
 const signupForm = document.querySelector("#signup-form");
 const loginForm = document.querySelector("#login-form");
@@ -10,6 +9,22 @@ const message = document.querySelector("#form-message");
 function showMessage(text, isGood) {
     message.textContent = text;
     message.className = isGood ? "form-message good" : "form-message bad";
+}
+
+// PHP sends the person back here with ?error=something when it rejects the form.
+const phpErrors = {
+    empty: "Please fill in every field.",
+    phone: "Phone number must be 10 digits and start with 0, like 0201234567.",
+    email: "Enter a valid email address.",
+    short: "Password must be at least 8 characters.",
+    match: "The two passwords do not match.",
+    taken: "That email is already registered. Try logging in.",
+    wrong: "Wrong email or password.",
+    missing: "Please use the form."
+};
+const errorCode = new URLSearchParams(window.location.search).get("error");
+if (message && errorCode && phpErrors[errorCode]) {
+    showMessage(phpErrors[errorCode], false);
 }
 
 // Each check returns a message when something is wrong, or "" when all is fine.
@@ -50,7 +65,7 @@ function handleSubmit(event, form, findError, demoText) {
         event.preventDefault();
         showMessage(error, false);
     } else if (!backendReady) {
-        // No PHP yet, so stop here and show a demo message.
+        // Backend switched off, so stop here and show a demo message.
         event.preventDefault();
         showMessage(demoText, true);
     }

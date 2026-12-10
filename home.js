@@ -1,9 +1,4 @@
-// Sample data for the static site. Later, PHP can load these plans from MySQL.
-const plans = [
-    { name: "Sample Weekly Plan", areas: ["osu", "east legon"], frequency: "Weekly", waste: "Household waste", price: "GH₵ 120 / month" },
-    { name: "Sample Recycling Plan", areas: ["osu", "madina"], frequency: "Every two weeks", waste: "Sorted recyclables", price: "GH₵ 60 / month" },
-    { name: "Sample Single Pickup", areas: ["east legon", "madina"], frequency: "One-time", waste: "Household waste", price: "GH₵ 45 / pickup" }
-];
+// The plans now come from MySQL through get_plans.php.
 
 const areaForm = document.querySelector("#availability");
 const areaInput = document.querySelector("#area");
@@ -15,7 +10,7 @@ const pickupTitle = document.querySelector("#pickup-title");
 const pickupDate = document.querySelector("#pickup-date");
 let selectedPlan = null;
 
-// Use today's local date so users can only preview today or a future date.
+// Use today's local date so users can only pick today or a future date.
 const today = new Date();
 const month = String(today.getMonth() + 1).padStart(2, "0");
 const day = String(today.getDate()).padStart(2, "0");
@@ -26,20 +21,20 @@ function createPlanCard(plan) {
     card.className = "plan";
 
     const title = document.createElement("h3");
-    title.textContent = plan.name;
+    title.textContent = plan.plan_name;
 
     const details = document.createElement("p");
-    details.textContent = `${plan.frequency} · ${plan.waste} · ${plan.price}`;
+    details.textContent = `${plan.company_name} · Pickup: ${plan.pickup_days} · GH₵ ${plan.price} / month`;
 
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button";
     button.textContent = "Choose plan";
-    button.setAttribute("aria-label", `Choose ${plan.name}`);
+    button.setAttribute("aria-label", `Choose ${plan.plan_name}`);
     button.addEventListener("click", () => {
         selectedPlan = plan;
         pickupForm.reset();
-        pickupTitle.textContent = `Preview a pickup for ${plan.name}`;
+        pickupTitle.textContent = `Start ${plan.plan_name}`;
         pickupForm.hidden = false;
         pickupTitle.focus();
     });
@@ -50,7 +45,7 @@ function createPlanCard(plan) {
 
 areaInput.addEventListener("input", () => areaInput.setCustomValidity(""));
 
-areaForm.addEventListener("submit", (event) => {
+areaForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const area = areaInput.value.trim().replace(/\s+/g, " ");
 
@@ -60,30 +55,37 @@ areaForm.addEventListener("submit", (event) => {
         return;
     }
 
-    const matches = plans.filter((plan) => plan.areas.includes(area.toLowerCase()));
+    const response = await fetch("get_plans.php?area=" + encodeURIComponent(area));
+    const data = await response.json();
+    const matches = data.plans;
     pickupForm.hidden = true;
     selectedPlan = null;
     planList.replaceChildren(...matches.map(createPlanCard));
     results.hidden = false;
 
     if (matches.length) {
-        resultStatus.textContent = `Sample plans for ${area}. Prices and coverage are illustrative.`;
+        resultStatus.textContent = `${matches.length} plan(s) available in ${area}.`;
     } else {
-        resultStatus.textContent = `No sample plans for ${area}. Try Osu, East Legon, or Madina.`;
+        resultStatus.textContent = `No plans in ${area} yet. Try Osu, East Legon, or Madina.`;
     }
 
     results.scrollIntoView();
 });
 
-pickupForm.addEventListener("submit", (event) => {
+pickupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!selectedPlan) return;
 
-    const [year, month, day] = pickupDate.value.split("-").map(Number);
-    const date = new Date(year, month - 1, day);
-    const dateLabel = date.toLocaleDateString("en-GH", { dateStyle: "long" });
+    // Send the choice to subscribe.php, which checks it and tells us where to pay.
+    const formData = new FormData();
+    formData.append("plan_id", selectedPlan.plan_id);
+    formData.append("start_date", pickupDate.value);
+    const response = await fetch("subscribe.php", { method: "POST", body: formData });
+    const data = await response.json();
 
-    resultStatus.textContent =
-        `Preview only. ${selectedPlan.name} for ${dateLabel}. No booking was placed.`;
+    resultStatus.textContent = data.message;
     resultStatus.scrollIntoView();
+
+    // The choice is fine: go to the payment page. The plan starts after paying.
+    if (data.ok) window.location.href = data.goTo;
 });

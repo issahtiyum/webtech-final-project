@@ -7,6 +7,7 @@
     <title>Login | Nyansapo</title>
     <link rel="stylesheet" href="style.css">
     <script src="menu.js" defer></script>
+    <script src="session.js" defer></script>
     <script src="auth.js" defer></script>
 </head>
 <body>
@@ -33,7 +34,6 @@
             <h1 id="page-title">Welcome back</h1>
             <p class="intro">Login to see your next pickup and manage your plan.</p>
 
-            <!-- Later: PHP will check these fields in login.php against the users table in MySQL. -->
             <form id="login-form" action="login.php" method="post" novalidate>
                 <label for="email">Email</label>
                 <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>

@@ -167,3 +167,150 @@ summary { cursor: pointer; font-weight: 700; }
 @media (max-width: 640px) {
     .field-row { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* Dashboard page (dashboard.php) */
+.dashboard { padding-block: clamp(2rem, 5vw, 4rem); }
+.dashboard h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.dashboard .intro { max-width: none; margin: .6rem 0 1.5rem; }
+.text-link { color: var(--green); font-weight: 700; text-decoration: underline; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--white); }
+th, td { padding: .7rem; border-bottom: 1px solid var(--line); text-align: left; font-size: .92rem; vertical-align: middle; }
+th { background: var(--sage); }
+.inline-form { display: flex; gap: .4rem; align-items: center; }
+.inline-form input, .inline-form select { width: 6rem; padding: .5rem; }
+select { padding: .5rem; border: 1px solid #84978d; border-radius: .55rem; background: var(--white); font: inherit; }
+
+/* Logged-in pages (client_home, profile, scheduled, order, collector_home) */
+nav a.active { text-decoration: underline; }
+.dashboard h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); margin-bottom: .8rem; }
+.dashboard h2.spaced { margin-top: 2.5rem; }
+.panel {
+    margin-bottom: 1.5rem;
+    padding: clamp(1.1rem, 3vw, 1.75rem);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--white);
+}
+.panel h2 { margin-bottom: .6rem; }
+.panel p { color: var(--muted); }
+.panel label { margin-top: 1rem; }
+.panel select { width: 100%; }
+.dashboard > h2, .dashboard .plan-grid { margin-top: 1.5rem; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.narrow { max-width: 40rem; margin-inline: auto; }
+.location-form { padding-bottom: .5rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.add-location summary { margin-bottom: .5rem; }
+#date-list input { margin-bottom: .5rem; }
+
+@media (max-width: 640px) {
+    .two-col { grid-template-columns: 1fr; }
+}
+
+/* Admin summary boxes (dashboard.php) */
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.stat {
+    padding: 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--white);
+    color: var(--muted);
+    font-weight: 650;
+}
+.stat-number { display: block; color: var(--green); font-size: 2rem; font-weight: 800; }
+
+@media (max-width: 640px) {
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* Red "Remove" button (dashboard.php) */
+.button-danger { background: #a12b1f; }
+.button-danger:hover { background: #7d2117; }
+
+/* Big text box (add_company.php) */
+textarea {
+    width: 100%;
+    padding: .75rem;
+    border: 1px solid #84978d;
+    border-radius: .55rem;
+    background: var(--white);
+    color: var(--ink);
+    font: inherit;
+}
+.panel .text-link { margin-left: 1rem; }
+
+/* Admin and collector pages (look from the Canva design) */
+.center { text-align: center; }
+.dashboard .intro.center { margin-inline: auto; }
+.button-light { color: var(--green); background: var(--white); border-color: var(--green); }
+.button-light:hover { background: var(--sage); }
+.button-accept { background: #4f8a3c; }
+.button-accept:hover { background: #3c6c2d; }
+.button-reject { background: #d9822b; }
+.button-reject:hover { background: #b96a1d; }
+
+/* One order / pickup inside a panel: details on the left, price or buttons on the right */
+.order-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: .9rem 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .95rem;
+}
+.panel.order-card { padding: 1.1rem; border-bottom: 1px solid var(--line); }
+.order-card strong { color: var(--ink); }
+.order-card .right { text-align: right; }
+.order-card form { margin-top: .5rem; }
+.answer-buttons { display: flex; flex-direction: column; gap: .4rem; }
+
+/* Coloured word for a status */
+.badge { padding: .1rem .5rem; border-radius: 1rem; font-size: .82rem; font-weight: 700; background: var(--sage); color: var(--ink); }
+.badge.completed, .badge.paid { background: #d7ecd0; color: #2d5e22; }
+.badge.accepted { background: var(--blue); color: #1f4f63; }
+.badge.pending { background: #fbe7c9; color: #8a4f0d; }
+.badge.rejected { background: #f6d4cf; color: #a12b1f; }
+
+/* Filter boxes at the top of a list page */
+.filter-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .6rem; margin-bottom: 1.5rem; }
+.filter-row input { width: auto; padding: .5rem; }
+
+/* Orange "Manage other factors" box on the admin home page */
+.manage-box { background: #f4b183; border-color: #e09a66; }
+.manage-box h3 { color: var(--ink); }
+.manage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; text-align: center; }
+.stat-grid + p { margin-top: 1.2rem; }
+
+/* Business report */
+.report h3 { margin-top: 1.4rem; }
+.report ul { margin: .3rem 0; color: var(--muted); }
+
+@media (max-width: 640px) {
+    .order-card { flex-direction: column; }
+    .order-card .right { text-align: left; }
+    .manage-grid { grid-template-columns: 1fr; }
+}
+
+/* Keep the footer at the bottom on short pages */
+.dashboard { min-height: calc(100vh - 160px); }
+
+/* Payment form (payment_form.php) */
+.pay-choices { display: flex; gap: .75rem; margin-bottom: .5rem; }
+.pay-choice {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    padding: .6rem .9rem;
+    border: 1px solid var(--line);
+    border-radius: .55rem;
+    background: var(--paper);
+    cursor: pointer;
+}
+.pay-choice input { width: auto; }
+.pay-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+/* Space under a page title that has no intro line under it */
+.dashboard h1 + form, .dashboard h1 + .form-message { margin-top: 1.25rem; }
