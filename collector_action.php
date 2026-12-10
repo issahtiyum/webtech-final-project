@@ -12,8 +12,7 @@ $company = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user
 $requestId = (int)($_POST["request_id"] ?? 0);
 $action = $_POST["action"] ?? "";
 
-// Which status each button gives, and which status the request must have before.
-// "AND company_id = ?" means a company can only change its own requests.
+
 if ($action === "accept") {
     run($db, "UPDATE pickup_requests SET status = 'accepted' WHERE request_id = ? AND company_id = ? AND status = 'pending'",
         "ii", $requestId, $company["company_id"]);
