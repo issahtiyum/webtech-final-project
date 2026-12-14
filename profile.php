@@ -36,13 +36,18 @@ if ($action === "update_location" || $action === "add_location") {
     $city = trim($_POST["city"] ?? "");
     $region = trim($_POST["region"] ?? "");
     $address = $house . " " . $street . ", " . $city . ", " . $region;
+    $addressId = (int)($_POST["address_id"] ?? 0);
+    // Only the user's own addresses can be changed
+    $ownLocation = fetchAll($db, "SELECT address_id FROM location_address WHERE address_id = ? AND user_id = ?", "ii", $addressId, $userId);
 
     if ($house == "" || $street == "" || $city == "" || $region == "") {
         $message = "Please fill in every address field.";
+    } elseif ($action === "update_location" && !$ownLocation) {
+        $message = "That location was not found.";
     } elseif ($action === "update_location") {
         // "AND user_id = ?" stops anyone changing another person's address
         run($db, "UPDATE location_address SET address = ?, area = ?, house_number = ?, street = ?, city = ?, region = ?
-            WHERE address_id = ? AND user_id = ?", "ssssssii", $address, $city, $house, $street, $city, $region, (int)$_POST["address_id"], $userId);
+            WHERE address_id = ? AND user_id = ?", "ssssssii", $address, $city, $house, $street, $city, $region, $addressId, $userId);
         $message = "Location saved.";
         $good = true;
     } else {
@@ -54,19 +59,8 @@ if ($action === "update_location" || $action === "add_location") {
 }
 
 if ($action === "change_password") {
-    $old = $_POST["old_password"] ?? "";
-    $new = $_POST["new_password"] ?? "";
-    $confirm = $_POST["confirm_password"] ?? "";
-    $row = fetchAll($db, "SELECT password FROM users WHERE user_id = ?", "i", $userId)[0];
-
-    if (!password_verify($old, $row["password"])) {
-        $message = "Your old password is wrong.";
-    } elseif (strlen($new) < 8) {
-        $message = "New password must be at least 8 characters.";
-    } elseif ($new !== $confirm) {
-        $message = "The two new passwords do not match.";
-    } else {
-        run($db, "UPDATE users SET password = ? WHERE user_id = ?", "si", password_hash($new, PASSWORD_DEFAULT), $userId);
+    $message = changePassword($db, $userId, $_POST);
+    if ($message == "") {
         $message = "Password changed.";
         $good = true;
     }
@@ -85,6 +79,7 @@ $locations = fetchAll($db, "SELECT * FROM location_address WHERE user_id = ? ORD
         <section class="panel">
             <h2>Your details</h2>
             <form method="post">
+                <?= tokenField() ?>
                 <input type="hidden" name="action" value="save_profile">
                 <label for="full_name">Full name</label>
                 <input id="full_name" name="full_name" value="<?= e($me["full_name"]) ?>" maxlength="100" required>
@@ -100,6 +95,7 @@ $locations = fetchAll($db, "SELECT * FROM location_address WHERE user_id = ? ORD
             <h2>Saved locations</h2>
             <?php foreach ($locations as $i => $l) { ?>
             <form method="post" class="location-form">
+                <?= tokenField() ?>
                 <input type="hidden" name="action" value="update_location">
                 <input type="hidden" name="address_id" value="<?= $l["address_id"] ?>">
                 <h3><?= $i == 0 ? "Default location" : "Location " . ($i + 1) ?></h3>
@@ -130,6 +126,7 @@ $locations = fetchAll($db, "SELECT * FROM location_address WHERE user_id = ? ORD
             <details class="add-location">
                 <summary>+ add another location</summary>
                 <form method="post">
+                    <?= tokenField() ?>
                     <input type="hidden" name="action" value="add_location">
                     <div class="field-row">
                         <div>
@@ -156,18 +153,6 @@ $locations = fetchAll($db, "SELECT * FROM location_address WHERE user_id = ? ORD
             </details>
         </section>
 
-        <section class="panel">
-            <h2>Change password</h2>
-            <form method="post">
-                <input type="hidden" name="action" value="change_password">
-                <label for="old_password">Old password</label>
-                <input id="old_password" name="old_password" type="password" autocomplete="current-password" required>
-                <label for="new_password">New password</label>
-                <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
-                <label for="confirm_password">Confirm new password</label>
-                <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
-                <p><button class="button" type="submit">Reset password</button></p>
-            </form>
-        </section>
+        <?php include "password_form.php"; ?>
         </div>
 <?php include "footer.php"; ?>
