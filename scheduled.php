@@ -6,17 +6,32 @@ include "header.php";
 
 // "Cancel my plan" button
 if (($_POST["action"] ?? "") === "cancel") {
-    // Same as when switching plans: the plan is marked cancelled and gets today as its end date
-    run($db, "UPDATE subscriptions SET status = 'cancelled', end_date = CURDATE() WHERE user_id = ? AND status = 'active'", "i", $userId);
+    // Same as when switching plans: pickups from today on are cancelled and the plan ends yesterday
+    $db->begin_transaction();
+    cancelPlan($db, $userId, date("Y-m-d"));
+    $db->commit();
     header("Location: scheduled.php?cancelled=1");
     exit;
 }
 
 
 $plan = activePlan($db, $userId);
-$allPlans = fetchAll($db, "SELECT p.*, c.company_name
+// When there is no plan: the last plan that ran out because a month was not paid (if any)
+$expired = null;
+if (!$plan) {
+    $rows = fetchAll($db, "SELECT s.status, s.end_date, p.plan_id, p.plan_name, p.is_active, c.company_name
+        FROM subscriptions s
+        JOIN collection_plans p ON p.plan_id = s.plan_id
+        JOIN collection_companies c ON c.company_id = p.company_id
+        WHERE s.user_id = ? ORDER BY s.subscription_id DESC LIMIT 1", "i", $userId);
+    if ($rows && $rows[0]["status"] === "expired") $expired = $rows[0];
+}
+$allPlans = fetchAll($db, "SELECT p.*, c.company_name, c.immediate_pickup_days
     FROM collection_plans p JOIN collection_companies c ON c.company_id = p.company_id
+    WHERE p.is_active = 1
     ORDER BY c.company_name");
+// Extra pickups can be ordered from any company, with or without a plan
+$companies = fetchAll($db, "SELECT company_id, company_name, immediate_pickup_days FROM collection_companies ORDER BY company_name");
 ?>
         <h1>Scheduled pick up</h1>
 
@@ -34,15 +49,29 @@ $allPlans = fetchAll($db, "SELECT p.*, c.company_name
             <p>Pick up days: <?= e($plan["pickup_days"]) ?><br>
                Pick up weeks: week <?= e($plan["pickup_weeks"]) ?><br>
                Days for immediate pick-up: <?= e($plan["immediate_pickup_days"]) ?><br>
-               Bill: GH₵ <?= e($plan["price"]) ?> monthly</p>
-            <p><a class="button" href="order.php?plan_id=<?= $plan["plan_id"] ?>">Schedule an additional pick up</a></p>
+               Bill: GH₵ <?= e($plan["price"]) ?> monthly<br>
+               Paid until: <?= date("l, jS F Y", strtotime($plan["end_date"])) ?></p>
+            <?php if ($plan["is_active"]) { ?>
+            <p><a class="button" href="pay_plan.php?plan_id=<?= $plan["plan_id"] ?>">Pay for next month</a>
+               <a class="button button-light" href="order.php?company_id=<?= $plan["company_id"] ?>">Schedule an additional pick up</a></p>
+            <?php } else { ?>
+            <p class="form-note">The company no longer offers this plan. It stops after the last paid day. Choose another plan below.</p>
+            <p><a class="button button-light" href="order.php?company_id=<?= $plan["company_id"] ?>">Schedule an additional pick up</a></p>
+            <?php } ?>
 
             <!-- confirm() shows an "Are you sure?" box. Clicking Cancel stops the form. -->
             <form method="post" onsubmit="return confirm('Cancel your plan? Your regular pickups will stop.');">
+                <?= tokenField() ?>
                 <input type="hidden" name="action" value="cancel">
                 <button class="button button-danger" type="submit">Cancel my plan</button>
             </form>
         </section>
+        <?php } elseif ($expired) { ?>
+        <p>Your plan <?= e($expired["company_name"]) ?> · <?= e($expired["plan_name"]) ?> stopped on
+           <?= date("l, jS F Y", strtotime($expired["end_date"])) ?> because the next month was not paid.</p>
+        <?php if ($expired["is_active"]) { ?>
+        <p><a class="button" href="pay_plan.php?plan_id=<?= $expired["plan_id"] ?>">Start it again</a></p>
+        <?php } ?>
         <?php } else { ?>
         <p>You do not have a plan yet. Choose one below.</p>
         <?php } ?>
@@ -52,25 +81,25 @@ $allPlans = fetchAll($db, "SELECT p.*, c.company_name
             <?php foreach ($allPlans as $p) {
                 if ($plan && $p["plan_id"] == $plan["plan_id"]) continue; ?>
             <article class="plan">
-                <h3><?= e($p["company_name"]) ?></h3>
+                <h3><?= e($p["company_name"]) ?> · <?= e($p["plan_name"]) ?></h3>
                 <p><?= e($p["description"]) ?></p>
                 <p>Pick up days: <?= e($p["pickup_days"]) ?><br>
                    Pick up weeks: week <?= e($p["pickup_weeks"]) ?><br>
                    Immediate pick-up: <?= e($p["immediate_pickup_days"]) ?></p>
-                <p><strong>GH₵ <?= e($p["price"]) ?></strong> monthly until cancellation</p>
+                <p><strong>GH₵ <?= e($p["price"]) ?></strong> per month, paid each month</p>
                 <!-- Goes to the payment page first. The plan starts after paying. -->
-                <a class="button" href="pay_plan.php?plan_id=<?= $p["plan_id"] ?>"><?= $plan ? "Switch to " : "Choose " ?><?= e($p["company_name"]) ?></a>
+                <a class="button" href="pay_plan.php?plan_id=<?= $p["plan_id"] ?>"><?= $plan ? "Switch to " : "Choose " ?><?= e($p["plan_name"]) ?></a>
             </article>
             <?php } ?>
         </div>
 
         <h2 class="spaced">Immediate pickup</h2>
         <div class="plan-grid">
-            <?php foreach ($allPlans as $p) { ?>
+            <?php foreach ($companies as $c) { ?>
             <article class="plan">
-                <h3><?= e($p["company_name"]) ?></h3>
-                <p>Available: <?= e($p["immediate_pickup_days"]) ?></p>
-                <a class="button" href="order.php?plan_id=<?= $p["plan_id"] ?>">Order pick up</a>
+                <h3><?= e($c["company_name"]) ?></h3>
+                <p>Available: <?= e($c["immediate_pickup_days"]) ?></p>
+                <a class="button" href="order.php?company_id=<?= $c["company_id"] ?>">Order pick up</a>
             </article>
             <?php } ?>
         </div>

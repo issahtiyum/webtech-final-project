@@ -5,52 +5,60 @@ $pageTitle = "Place order";
 $script = "order.js";
 include "header.php";
 
-$pickupFee = 25; // GH₵ per pickup date. Change it here.
+$pickupFee = 25; // GH₵ per pickup date, the same for every company. Change it here.
 
-$planId = (int)($_GET["plan_id"] ?? $_POST["plan_id"] ?? 0);
-$found = fetchAll($db, "SELECT p.*, c.company_name
-    FROM collection_plans p JOIN collection_companies c ON c.company_id = p.company_id
-    WHERE p.plan_id = ?", "i", $planId);
+// Extra pickups can be ordered from any company, with or without a plan
+$companyId = (int)($_GET["company_id"] ?? $_POST["company_id"] ?? 0);
+$found = fetchAll($db, "SELECT company_id, company_name, description, immediate_pickup_days
+    FROM collection_companies WHERE company_id = ?", "i", $companyId);
 if (!$found) {
     header("Location: scheduled.php");
     exit;
 }
-$plan = $found[0];
+$company = $found[0];
 
 $locations = fetchAll($db, "SELECT address_id, address FROM location_address WHERE user_id = ? ORDER BY address_id", "i", $userId);
 $wasteTypes = fetchAll($db, "SELECT waste_type_id, waste_name FROM types_of_waste");
 $message = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $dates = array_unique(array_filter($_POST["dates"] ?? []));
+    $dates = array_unique(array_filter((array)($_POST["dates"] ?? [])));
     $addressId = (int)($_POST["address_id"] ?? 0);
     $wasteId = (int)($_POST["waste_type_id"] ?? 0);
     $paymentProblem = checkPayment($_POST);
+    $openDays = pickupDays($company["immediate_pickup_days"]); // e.g. ["Tue", "Fri"], or [] for any day
 
     $dateProblem = count($dates) == 0 || count($dates) > 10;
+    $dayProblem = false;
     foreach ($dates as $d) {
-        if (!preg_match("/^\d{4}-\d{2}-\d{2}$/", $d) || $d < date("Y-m-d")) $dateProblem = true;
+        if (!validDate($d) || $d < date("Y-m-d")) $dateProblem = true;
+        elseif ($openDays && !in_array(date("D", strtotime($d)), $openDays)) $dayProblem = true;
     }
     $ownLocation = fetchAll($db, "SELECT address_id FROM location_address WHERE address_id = ? AND user_id = ?", "ii", $addressId, $userId);
     $validWaste = fetchAll($db, "SELECT waste_type_id FROM types_of_waste WHERE waste_type_id = ?", "i", $wasteId);
 
     if ($dateProblem) {
         $message = "Choose between 1 and 10 dates, each today or later.";
+    } elseif ($dayProblem) {
+        $message = $company["company_name"] . " only does extra pickups on " . implode(", ", $openDays) . ". Please change your dates.";
     } elseif (!$ownLocation || !$validWaste) {
         $message = "Choose a location and a waste type.";
     } elseif ($paymentProblem != "") {
         $message = $paymentProblem;
     } else {
+        // Each pickup and its payment are saved together: if one fails, none of the order is kept
+        $db->begin_transaction();
         foreach ($dates as $d) {
             // The request goes straight to the company the client chose.
             // The company decides who collects the waste.
             run($db, "INSERT INTO pickup_requests (user_id, address_id, waste_type_id, company_id, status, request_type, pickup_date, date_requested)
-                VALUES (?, ?, ?, ?, 'pending', 'immediate', ?, CURDATE())", "iiiis", $userId, $addressId, $wasteId, $plan["company_id"], $d);
+                VALUES (?, ?, ?, ?, 'pending', 'immediate', ?, CURDATE())", "iiiis", $userId, $addressId, $wasteId, $companyId, $d);
             $requestId = $db->insert_id;
             $reference = "TXN" . strtoupper(uniqid());
             run($db, "INSERT INTO payments (request_id, amount, payment_method, status, transaction_ref, payment_date)
                 VALUES (?, ?, ?, 'paid', ?, NOW())", "idss", $requestId, $pickupFee, paymentMethodName($_POST), $reference);
         }
+        $db->commit();
         header("Location: client_home.php?ordered=1");
         exit;
     }
@@ -60,14 +68,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php if ($message != "") { ?><p class="form-message bad" role="alert"><?= e($message) ?></p><?php } ?>
 
         <form method="post" class="two-col">
-            <input type="hidden" name="plan_id" value="<?= $plan["plan_id"] ?>">
+            <?= tokenField() ?>
+            <input type="hidden" name="company_id" value="<?= $companyId ?>">
 
             <div>
                 <section class="panel">
-                    <h3><?= e($plan["company_name"]) ?></h3>
-                    <p><?= e($plan["description"]) ?><br>
-                       Pick up weeks: week <?= e($plan["pickup_weeks"]) ?><br>
-                       Immediate pick-up: <?= e($plan["immediate_pickup_days"]) ?></p>
+                    <h3><?= e($company["company_name"]) ?></h3>
+                    <p><?= e($company["description"]) ?><br>
+                       Immediate pick-up: <?= e($company["immediate_pickup_days"]) ?></p>
                 </section>
 
                 <section class="panel">
@@ -76,6 +84,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         <input id="first-date" name="dates[]" type="date" min="<?= date("Y-m-d") ?>" required>
                     </div>
                     <p><button id="add-day" class="button button-small" type="button">+ add another day</button></p>
+                    <?php if (pickupDays($company["immediate_pickup_days"])) { ?>
+                    <p class="form-note">Choose dates on: <?= implode(", ", pickupDays($company["immediate_pickup_days"])) ?>.</p>
+                    <?php } ?>
 
                     <label for="address_id">Select location</label>
                     <select id="address_id" name="address_id" required>

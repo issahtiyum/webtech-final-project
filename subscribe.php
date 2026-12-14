@@ -15,9 +15,9 @@ if ($_SESSION["role"] !== "client") reply(false, "Only client accounts can choos
 $planId = (int)($_POST["plan_id"] ?? 0);
 $startDate = $_POST["start_date"] ?? "";
 
-if (!preg_match("/^\d{4}-\d{2}-\d{2}$/", $startDate) || $startDate < date("Y-m-d")) {
+if (!validDate($startDate) || $startDate < date("Y-m-d")) {
     reply(false, "Choose a start date that is today or later.");
 }
-if (!fetchAll($db, "SELECT plan_id FROM collection_plans WHERE plan_id = ?", "i", $planId)) reply(false, "That plan was not found.");
+if (!fetchAll($db, "SELECT plan_id FROM collection_plans WHERE plan_id = ? AND is_active = 1", "i", $planId)) reply(false, "That plan was not found.");
 
 reply(true, "Taking you to payment...", "pay_plan.php?plan_id=" . $planId . "&start_date=" . $startDate);
