@@ -13,6 +13,7 @@ $email        = trim($_POST["email"] ?? "");
 $phone        = trim($_POST["phone"] ?? "");
 $contactEmail = trim($_POST["contact_email"] ?? "");
 $areas        = trim($_POST["areas"] ?? "");
+$immediate    = trim($_POST["immediate_pickup_days"] ?? "");
 $description  = trim($_POST["description"] ?? "");
 $password     = $_POST["password"] ?? "";
 $confirm      = $_POST["confirm_password"] ?? "";
@@ -40,14 +41,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($contactEmail == "") $contactEmail = $email;
 
         // 1. The login, so the company can sign in on login.html
+        // (the login and the profile are saved together: if one fails, neither is kept)
+        $db->begin_transaction();
         $hash = password_hash($password, PASSWORD_DEFAULT);
         run($db, "INSERT INTO users (full_name, email, phone, password, role) VALUES (?, ?, ?, ?, 'collector')",
             "ssss", $companyName, $email, $phone, $hash);
         $newUserId = $db->insert_id;
 
         // 2. The company profile, linked to that login
-        run($db, "INSERT INTO collection_companies (user_id, company_name, contact_phone, email, description, areas)
-            VALUES (?, ?, ?, ?, ?, ?)", "isssss", $newUserId, $companyName, $phone, $contactEmail, $description, $areas);
+        run($db, "INSERT INTO collection_companies (user_id, company_name, contact_phone, email, description, areas, immediate_pickup_days)
+            VALUES (?, ?, ?, ?, ?, ?, ?)", "issssss", $newUserId, $companyName, $phone, $contactEmail, $description, $areas, $immediate);
+        $db->commit();
 
         header("Location: dashboard.php?added=1");
         exit;
@@ -63,6 +67,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <?php } ?>
 
             <form method="post" class="panel">
+                <?= tokenField() ?>
                 <h2>Company details</h2>
 
                 <label for="company_name">Company name</label>
@@ -76,6 +81,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 <label for="areas">Areas covered (separate with commas)</label>
                 <input id="areas" name="areas" placeholder="Osu, Madina, East Legon" maxlength="255" value="<?= e($areas) ?>" required>
+
+                <label for="immediate_pickup_days">Days for extra pickups (optional, the company can change it later)</label>
+                <input id="immediate_pickup_days" name="immediate_pickup_days" placeholder="Tue 10am-5pm, Fri 10am-4pm" maxlength="255" value="<?= e($immediate) ?>">
 
                 <label for="description">Short description</label>
                 <textarea id="description" name="description" rows="3" placeholder="What does this company do?"><?= e($description) ?></textarea>

@@ -36,6 +36,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // If the user is a collector, find their company (clients have none)
     $company = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $removeId);
 
+    // All the deletes below happen together: if one fails, nothing is deleted
+    $db->begin_transaction();
     if ($company) {
         $companyId = $company[0]["company_id"];
         // Payments and requests made to this company
@@ -62,6 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     // Finally the user
     run($db, "DELETE FROM users WHERE user_id = ?", "i", $removeId);
+    $db->commit();
 
     header("Location: dashboard.php?removed=1");
     exit;
@@ -70,7 +73,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 // ---------- Numbers for the "User statistics" boxes ----------
 $totalClients   = fetchAll($db, "SELECT COUNT(*) AS n FROM users WHERE role = 'client'")[0]["n"];
 $totalCompanies = fetchAll($db, "SELECT COUNT(*) AS n FROM collection_companies")[0]["n"];
-$activeUsers    = fetchAll($db, "SELECT COUNT(DISTINCT user_id) AS n FROM subscriptions WHERE status = 'active'")[0]["n"];
+$activeUsers    = fetchAll($db, "SELECT COUNT(DISTINCT user_id) AS n FROM subscriptions WHERE status = 'active' AND start_date <= CURDATE()")[0]["n"];
 $pendingCount   = fetchAll($db, "SELECT COUNT(*) AS n FROM pickup_requests WHERE status = 'pending'")[0]["n"];
 $completedCount = fetchAll($db, "SELECT COUNT(*) AS n FROM pickup_requests WHERE status = 'completed'")[0]["n"];
 // Extra pickups ordered since the 1st of this month
@@ -95,6 +98,7 @@ $plans = fetchAll($db, "SELECT p.plan_name, p.price, p.pickup_days, c.company_na
     FROM collection_plans p
     JOIN collection_companies c ON c.company_id = p.company_id
     LEFT JOIN subscriptions s ON s.plan_id = p.plan_id AND s.status = 'active'
+    WHERE p.is_active = 1
     GROUP BY p.plan_id
     ORDER BY c.company_name");
 
@@ -198,6 +202,7 @@ $users = fetchAll($db, "SELECT user_id, full_name, email, phone, role FROM users
                     <!-- confirm() shows an "Are you sure?" box. Clicking Cancel stops the form. -->
                     <form method="post" class="inline-form"
                         onsubmit="return confirm('Remove this user? This also deletes their requests<?= $u["role"] === "collector" ? ", company and plans" : "" ?>.');">
+                        <?= tokenField() ?>
                         <input type="hidden" name="user_id" value="<?= $u["user_id"] ?>">
                         <button class="button button-small button-danger" type="submit">Remove</button>
                     </form>

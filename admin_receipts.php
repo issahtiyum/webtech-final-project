@@ -6,6 +6,7 @@ include "header.php";
 
 // What the admin picked in the filter boxes ("" or 0 means "all")
 $date = $_GET["date"] ?? "";
+if ($date != "" && !validDate($date)) $date = ""; // ignore anything that is not a real date
 $city = $_GET["city"] ?? "";
 $clientId = (int)($_GET["client_id"] ?? 0);
 $companyId = (int)($_GET["company_id"] ?? 0);
@@ -20,7 +21,7 @@ $sql = "SELECT p.payment_id, p.amount, p.status AS payment_status, p.payment_met
     LEFT JOIN pickup_requests r ON r.request_id = p.request_id
     LEFT JOIN subscriptions s ON s.subscription_id = p.subscription_id
     LEFT JOIN collection_plans pl ON pl.plan_id = s.plan_id
-    LEFT JOIN location_address l ON l.address_id = r.address_id
+    LEFT JOIN location_address l ON l.address_id = COALESCE(r.address_id, s.address_id)
     JOIN users u ON u.user_id = COALESCE(r.user_id, s.user_id)
     JOIN collection_companies c ON c.company_id = COALESCE(r.company_id, pl.company_id)
     WHERE 1 = 1";
@@ -55,10 +56,12 @@ $cities = fetchAll($db, "SELECT DISTINCT city FROM location_address ORDER BY cit
 $clients = fetchAll($db, "SELECT user_id, full_name FROM users WHERE role = 'client' ORDER BY full_name");
 $companies = fetchAll($db, "SELECT company_id, company_name FROM collection_companies ORDER BY company_name");
 
-// Totals for the receipts on screen
+// Totals for the receipts on screen. Refunded money went back to the client, so it is not counted.
 $total = 0;
+$refunded = 0;
 foreach ($receipts as $r) {
-    $total += $r["amount"];
+    if ($r["payment_status"] === "paid") $total += $r["amount"];
+    if ($r["payment_status"] === "refunded") $refunded += $r["amount"];
 }
 ?>
         <h1 class="center">Order receipts</h1>
@@ -92,7 +95,8 @@ foreach ($receipts as $r) {
             <h2>Payment receipts (<?= count($receipts) ?>)</h2>
             <p>Total: <strong>GH₵ <?= number_format($total, 2) ?></strong> ·
                Collectors earn GH₵ <?= number_format($total * (1 - $nyansapoShare), 2) ?> ·
-               Nyansapo earns GH₵ <?= number_format($total * $nyansapoShare, 2) ?> (<?= $nyansapoShare * 100 ?>%)</p>
+               Nyansapo earns GH₵ <?= number_format($total * $nyansapoShare, 2) ?> (<?= $nyansapoShare * 100 ?>%)<br>
+               Refunded to clients: GH₵ <?= number_format($refunded, 2) ?> (not counted above)</p>
 
             <?php if (count($receipts) == 0) { ?>
             <p>No receipts found.</p>
@@ -116,8 +120,12 @@ foreach ($receipts as $r) {
                     Payment status: <span class="badge <?= $r["payment_status"] ?>"><?= e(ucfirst($r["payment_status"])) ?></span><br>
                     <strong>Cost breakdown</strong><br>
                     Customer fee: GH₵ <?= number_format($r["amount"], 2) ?><br>
+                    <?php if ($r["payment_status"] === "paid") { ?>
                     Collector earning: GH₵ <?= number_format($r["amount"] * (1 - $nyansapoShare), 2) ?><br>
                     Nyansapo earning: GH₵ <?= number_format($r["amount"] * $nyansapoShare, 2) ?>
+                    <?php } else { ?>
+                    No earnings: the money was <?= $r["payment_status"] === "refunded" ? "given back to the client" : "not paid yet" ?>
+                    <?php } ?>
                 </div>
             </div>
             <?php } ?>

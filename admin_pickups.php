@@ -7,6 +7,7 @@ include "header.php";
 
 // What the admin picked in the filter boxes ("" means "all")
 $date = $_GET["date"] ?? "";
+if ($date != "" && !validDate($date)) $date = ""; // ignore anything that is not a real date
 $city = $_GET["city"] ?? "";
 $companyId = (int)($_GET["company_id"] ?? 0);
 
@@ -85,7 +86,7 @@ $companies = fetchAll($db, "SELECT company_id, company_name FROM collection_comp
                 </div>
                 <div class="right">
                     <?php if ($p["amount"] === null) { ?>
-                    No payment
+                    <?= feeText($p) ?>
                     <?php } else { ?>
                     Payment status: <span class="badge <?= $p["payment_status"] ?>"><?= e(ucfirst($p["payment_status"])) ?></span><br>
                     Total cost: <strong>GH₵ <?= e($p["amount"]) ?></strong>
