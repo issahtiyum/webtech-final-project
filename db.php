@@ -198,6 +198,18 @@ function expirePlans($db) {
     run($db, "UPDATE subscriptions SET status = 'expired' WHERE status = 'active' AND end_date < CURDATE()");
 }
 
+// An extra pickup the company never accepted or rejected, and whose day has passed,
+// counts as rejected, and the client gets their money back.
+// Like expirePlans, this runs on every page load because we have no nightly timer.
+function rejectUnanswered($db) {
+    $db->begin_transaction();
+    // The refund first, while the pickups are still "pending" and easy to find
+    run($db, "UPDATE payments SET status = 'refunded' WHERE status = 'paid' AND request_id IN
+        (SELECT request_id FROM pickup_requests WHERE status = 'pending' AND pickup_date < CURDATE())");
+    run($db, "UPDATE pickup_requests SET status = 'rejected' WHERE status = 'pending' AND pickup_date < CURDATE()");
+    $db->commit();
+}
+
 // Every area the companies cover, each one only once.
 // collection_companies.areas holds text like "Osu, Madina", so we split it at the commas.
 function coveredAreas($db) {
@@ -283,5 +295,6 @@ function changePassword($db, $userId, $post) {
     return "";
 }
 
-// Runs on every page (see expirePlans above)
+// Run on every page (see expirePlans and rejectUnanswered above)
 expirePlans($db);
+rejectUnanswered($db);
