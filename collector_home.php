@@ -5,11 +5,10 @@ $needRole = "collector";
 $pageTitle = "Home";
 include "header.php";
 
-$company = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $userId)[0];
-$companyId = $company["company_id"];
+// $companyId (this collector's company) comes from header.php
 
 // Accepted and completed pickups for today
-$today = fetchAll($db, "SELECT r.request_id, r.pickup_date, r.status, l.address, p.amount
+$today = fetchAll($db, "SELECT r.request_id, r.pickup_date, r.status, r.request_type, l.address, p.amount
     FROM pickup_requests r
     JOIN location_address l ON l.address_id = r.address_id
     LEFT JOIN payments p ON p.request_id = r.request_id
@@ -56,11 +55,12 @@ $next = fetchAll($db, "SELECT r.pickup_date, w.waste_name, l.address, u.full_nam
                     <div>
                         <strong>Location</strong><br>
                         <?= e($t["address"]) ?><br>
-                        <?= date("l, jS F Y", strtotime($t["pickup_date"])) ?><br>
+                        <?= date("l, jS F Y", strtotime($t["pickup_date"])) ?> · <?= orderType($t["request_type"]) ?><br>
                         Status: <span class="badge <?= $t["status"] ?>"><?= $t["status"] === "completed" ? "Completed" : "Incomplete" ?></span>
                     </div>
                     <?php if ($t["status"] === "accepted") { ?>
                     <form method="post" action="collector_action.php">
+                        <?= tokenField() ?>
                         <input type="hidden" name="request_id" value="<?= $t["request_id"] ?>">
                         <input type="hidden" name="back" value="collector_home.php">
                         <button class="button button-small" name="action" value="complete">Mark completed</button>
@@ -86,6 +86,7 @@ $next = fetchAll($db, "SELECT r.pickup_date, w.waste_name, l.address, u.full_nam
                         Fee: GH₵ <?= $p["amount"] === null ? "-" : e($p["amount"]) ?>
                     </div>
                     <form method="post" action="collector_action.php" class="answer-buttons">
+                        <?= tokenField() ?>
                         <input type="hidden" name="request_id" value="<?= $p["request_id"] ?>">
                         <input type="hidden" name="back" value="collector_home.php">
                         <button class="button button-small button-accept" name="action" value="accept">Accept</button>

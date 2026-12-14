@@ -4,7 +4,7 @@ $needRole = "collector";
 $pageTitle = "Pending pickups";
 include "header.php";
 
-$company = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $userId)[0];
+// $companyId (this collector's company) comes from header.php
 
 $pending = fetchAll($db, "SELECT r.request_id, r.pickup_date, w.waste_name, l.street, l.city, l.address,
         u.full_name AS client, u.phone, p.amount
@@ -14,7 +14,7 @@ $pending = fetchAll($db, "SELECT r.request_id, r.pickup_date, w.waste_name, l.st
     JOIN users u ON u.user_id = r.user_id
     LEFT JOIN payments p ON p.request_id = r.request_id
     WHERE r.company_id = ? AND r.status = 'pending'
-    ORDER BY r.pickup_date", "i", $company["company_id"]);
+    ORDER BY r.pickup_date", "i", $companyId);
 ?>
         <h1 class="center">Pending pickups</h1>
         <p class="intro center">Accept the pickups you can do. Rejected ones are taken off your list.</p>
@@ -35,6 +35,7 @@ $pending = fetchAll($db, "SELECT r.request_id, r.pickup_date, w.waste_name, l.st
                     Fee: GH₵ <?= $p["amount"] === null ? "-" : e($p["amount"]) ?>
                 </div>
                 <form method="post" action="collector_action.php" class="answer-buttons">
+                    <?= tokenField() ?>
                     <input type="hidden" name="request_id" value="<?= $p["request_id"] ?>">
                     <input type="hidden" name="back" value="collector_pending.php">
                     <button class="button button-small button-accept" name="action" value="accept">Accept</button>

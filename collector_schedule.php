@@ -4,15 +4,15 @@ $needRole = "collector";
 $pageTitle = "Scheduled pickup";
 include "header.php";
 
-$company = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $userId)[0];
-$companyId = $company["company_id"];
+// $companyId (this collector's company) comes from header.php
 
 // What the collector picked in the filter boxes ("" means "all")
 $date = $_GET["date"] ?? "";
+if ($date != "" && !validDate($date)) $date = ""; // ignore anything that is not a real date
 $city = $_GET["city"] ?? "";
 
 // Build the query step by step. Each filter adds one "AND ..." and one value.
-$sql = "SELECT r.request_id, r.pickup_date, r.status, w.waste_name, l.address, l.city,
+$sql = "SELECT r.request_id, r.pickup_date, r.status, r.request_type, w.waste_name, l.address, l.city,
         u.full_name AS client, u.phone, p.amount
     FROM pickup_requests r
     JOIN types_of_waste w ON w.waste_type_id = r.waste_type_id
@@ -66,14 +66,15 @@ $cities = fetchAll($db, "SELECT DISTINCT l.city FROM pickup_requests r
                 <div>
                     <strong>Location</strong><br>
                     <?= e($p["address"]) ?><br>
-                    <?= date("l, jS F Y", strtotime($p["pickup_date"])) ?> · <?= e($p["waste_name"]) ?><br>
+                    <?= date("l, jS F Y", strtotime($p["pickup_date"])) ?> · <?= e($p["waste_name"]) ?> · <?= orderType($p["request_type"]) ?><br>
                     Client: <?= e($p["client"]) ?> (<?= e($p["phone"]) ?>)<br>
                     Status: <span class="badge <?= $p["status"] ?>"><?= $p["status"] === "completed" ? "Completed" : "Incomplete" ?></span>
                 </div>
                 <div class="right">
-                    <strong>GH₵ <?= $p["amount"] === null ? "-" : e($p["amount"]) ?></strong>
-                    <?php if ($p["status"] === "accepted") { ?>
+                    <strong><?= feeText($p) ?></strong>
+                    <?php if ($p["status"] === "accepted" && $p["pickup_date"] <= date("Y-m-d")) { ?>
                     <form method="post" action="collector_action.php">
+                        <?= tokenField() ?>
                         <input type="hidden" name="request_id" value="<?= $p["request_id"] ?>">
                         <input type="hidden" name="back" value="collector_schedule.php">
                         <button class="button button-small" name="action" value="complete">Mark completed</button>
