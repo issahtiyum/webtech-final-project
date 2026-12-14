@@ -15,13 +15,27 @@ if ($_SESSION["role"] !== $needRole) {
 $userId = $_SESSION["user_id"];
 $role = $_SESSION["role"];
 
+// The admin may have removed this account while it was logged in. Then log it out.
+// A collector also needs its company, because every collector page uses $companyId.
+$stillHere = fetchAll($db, "SELECT user_id FROM users WHERE user_id = ?", "i", $userId);
+$companyId = $role === "collector" ? companyOf($db, $userId) : 0;
+if (!$stillHere || ($role === "collector" && $companyId == 0)) {
+    session_destroy();
+    header("Location: login.html");
+    exit;
+}
+
+// Every form on these pages sends the session's secret code (see tokenField in db.php)
+if ($_SERVER["REQUEST_METHOD"] === "POST") checkToken();
+
 $links = [
     "client" => ["client_home.php" => "Home", "profile.php" => "Profile", "scheduled.php" => "Scheduled pickup"],
     "collector" => ["collector_home.php" => "Home", "collector_schedule.php" => "Scheduled pickup",
-                    "collector_pending.php" => "Pending pickups"],
+                    "collector_pending.php" => "Pending pickups", "collector_plans.php" => "Plans",
+                    "collector_profile.php" => "Profile"],
     "admin" => ["dashboard.php" => "Home", "admin_pickups.php" => "Scheduled pick ups",
                 "admin_receipts.php" => "Order receipts", "admin_report.php" => "Business report",
-                "add_company.php" => "Add company"]
+                "add_company.php" => "Add company", "admin_profile.php" => "Profile"]
 ];
 $current = basename($_SERVER["SCRIPT_NAME"]);
 ?>

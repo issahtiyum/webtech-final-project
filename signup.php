@@ -34,6 +34,8 @@ $check->execute();
 if ($check->get_result()->num_rows > 0) fail("taken");
 
 // Save the user. Everyone who signs up here is a client.
+// The user and the address are saved together: if one fails, neither is kept.
+$db->begin_transaction();
 $fullName = $first . " " . $surname;
 $hash = password_hash($password, PASSWORD_DEFAULT);
 $insert = $db->prepare("INSERT INTO users (full_name, email, phone, password, role) VALUES (?, ?, ?, ?, 'client')");
@@ -46,7 +48,10 @@ $address = $house . " " . $street . ", " . $town . ", " . $region;
 $place = $db->prepare("INSERT INTO location_address (user_id, address, area, house_number, street, city, region) VALUES (?, ?, ?, ?, ?, ?, ?)");
 $place->bind_param("issssss", $userId, $address, $town, $house, $street, $town, $region);
 $place->execute();
+$db->commit();
 
+// A new session id after logging in, so an old (maybe stolen) id stops working
+session_regenerate_id(true);
 $_SESSION["user_id"] = $userId;
 $_SESSION["name"] = $fullName;
 $_SESSION["role"] = "client";

@@ -271,7 +271,7 @@ textarea {
 .badge.completed, .badge.paid { background: #d7ecd0; color: #2d5e22; }
 .badge.accepted { background: var(--blue); color: #1f4f63; }
 .badge.pending { background: #fbe7c9; color: #8a4f0d; }
-.badge.rejected { background: #f6d4cf; color: #a12b1f; }
+.badge.rejected, .badge.cancelled, .badge.refunded { background: #f6d4cf; color: #a12b1f; }
 
 /* Filter boxes at the top of a list page */
 .filter-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .6rem; margin-bottom: 1.5rem; }
@@ -314,3 +314,7 @@ textarea {
 
 /* Space under a page title that has no intro line under it */
 .dashboard h1 + form, .dashboard h1 + .form-message { margin-top: 1.25rem; }
+
+/* Rows of tick boxes (collector plan form) */
+.check-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.dashboard form.spaced { margin-top: 2.5rem; }

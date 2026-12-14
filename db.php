@@ -13,11 +13,64 @@ date_default_timezone_set("Africa/Accra");
 // 0.20 means 20%. Change it here and every page uses the new value.
 $nyansapoShare = 0.20;
 ob_start(); // lets us redirect with header() even after the page has started
+
+// If something goes wrong (for example MySQL is not running), show a short message
+// instead of PHP's error page, which shows our file paths and SQL to the visitor.
+// The full error still goes to the PHP error log, so we can find the problem.
+set_exception_handler(function ($error) {
+    error_log($error);
+    ob_clean();
+    http_response_code(500);
+    echo "Sorry, something went wrong on our side. Please go back and try again.";
+});
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $db = new mysqli($host, $user, $pass, $name);
 $db->set_charset("utf8mb4");
+// MySQL's CURDATE() and NOW() use the same clock as PHP's date()
+$db->query("SET time_zone = '" . date("P") . "'");
 
 session_start();
+
+// A secret code for this visitor's session. Every form after login sends it back
+// (see tokenField and checkToken), so another website cannot submit our forms for them.
+if (!isset($_SESSION["token"])) $_SESSION["token"] = bin2hex(random_bytes(16));
+
+// The hidden box to put inside every <form method="post">
+function tokenField() {
+    return '<input type="hidden" name="token" value="' . $_SESSION["token"] . '">';
+}
+
+// Stops the page when a form did not send the right code back
+function checkToken() {
+    if (!hash_equals($_SESSION["token"], $_POST["token"] ?? "")) {
+        http_response_code(400);
+        exit("This form has expired. Go back, reload the page and try again.");
+    }
+}
+
+// True when $date is a real date written like 2026-12-31 (2026-13-45 is not)
+function validDate($date) {
+    $d = DateTime::createFromFormat("Y-m-d", $date);
+    return $d && $d->format("Y-m-d") === $date;
+}
+
+// The company_id of a collector login, or 0 when it has no company
+function companyOf($db, $userId) {
+    $rows = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $userId);
+    return $rows ? $rows[0]["company_id"] : 0;
+}
+
+// The days written in a company's extra pickup times,
+// e.g. "Tue 10am-5pm, Fri 10am-4pm" gives ["Tue", "Fri"].
+// Gives [] when no day is written, which means any day is fine.
+function pickupDays($text) {
+    $days = [];
+    foreach (["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as $day) {
+        if (stripos($text ?? "", $day) !== false) $days[] = $day;
+    }
+    return $days;
+}
 
 // Makes text safe to print inside HTML
 function e($text) {
@@ -41,7 +94,7 @@ function fetchAll($db, $sql, $types = "", ...$params) {
 
 // The plan this user is subscribed to now, or null
 function activePlan($db, $userId) {
-    $rows = fetchAll($db, "SELECT p.*, c.company_name, s.start_date
+    $rows = fetchAll($db, "SELECT p.*, c.company_name, c.immediate_pickup_days, s.subscription_id, s.start_date, s.end_date, s.address_id
         FROM subscriptions s
         JOIN collection_plans p ON p.plan_id = s.plan_id
         JOIN collection_companies c ON c.company_id = p.company_id
@@ -50,28 +103,99 @@ function activePlan($db, $userId) {
     return $rows[0] ?? null;
 }
 
-// Puts the user on a plan and cancels the old one
-function subscribe($db, $userId, $planId, $startDate) {
-    if (!fetchAll($db, "SELECT plan_id FROM collection_plans WHERE plan_id = ?", "i", $planId)) return false;
-    run($db, "UPDATE subscriptions SET status = 'cancelled', end_date = CURDATE() WHERE user_id = ? AND status = 'active'", "i", $userId);
-    run($db, "INSERT INTO subscriptions (user_id, plan_id, start_date, status) VALUES (?, ?, ?, 'active')", "iis", $userId, $planId, $startDate);
-    return true;
+// The last day of a month that starts on $startDate, e.g. 2026-12-14 gives 2027-01-13
+function monthEnd($startDate) {
+    return date("Y-m-d", strtotime($startDate . " +1 month -1 day"));
 }
 
-// Finds the next date that matches a plan, e.g. days "Mon, Thu" and weeks "1, 3"
-// (week 1 = days 1-7 of the month, week 2 = days 8-14, and so on)
-function nextPlanPickup($days, $weeks, $from) {
+// Every date from $from to $to that matches a plan, e.g. days "Mon, Thu" and weeks "1, 3"
+// (week 1 = days 1-7 of the month, week 2 = days 8-14, and so on).
+// Days 29-31 are "week 5". A plan with weeks 1, 2, 3 and 4 runs every week, so it gets them too.
+function planDates($days, $weeks, $from, $to) {
     $days = array_map("trim", explode(",", $days));
     $weeks = array_map("trim", explode(",", $weeks));
-    $start = max($from, date("Y-m-d"));
-    for ($i = 0; $i < 60; $i++) {
-        $time = strtotime($start . " +" . $i . " days");
+    if (count(array_intersect(["1", "2", "3", "4"], $weeks)) == 4) $weeks[] = "5";
+
+    $dates = [];
+    for ($time = strtotime($from); $time <= strtotime($to); $time = strtotime("+1 day", $time)) {
         $weekOfMonth = (string)ceil(date("j", $time) / 7);
         if (in_array(date("D", $time), $days) && in_array($weekOfMonth, $weeks)) {
-            return date("Y-m-d", $time);
+            $dates[] = date("Y-m-d", $time);
         }
     }
-    return null;
+    return $dates;
+}
+
+// Makes the regular pickups of a plan from $from to $to.
+// They go straight to the company as "accepted": by offering the plan, the company already agreed.
+function addPlanPickups($db, $subscriptionId, $from, $to) {
+    $sub = fetchAll($db, "SELECT s.user_id, s.address_id, p.company_id, p.waste_type_id, p.pickup_days, p.pickup_weeks
+        FROM subscriptions s JOIN collection_plans p ON p.plan_id = s.plan_id
+        WHERE s.subscription_id = ?", "i", $subscriptionId)[0];
+
+    foreach (planDates($sub["pickup_days"], $sub["pickup_weeks"], $from, $to) as $date) {
+        run($db, "INSERT INTO pickup_requests (user_id, address_id, waste_type_id, company_id, subscription_id, status, request_type, pickup_date, date_requested)
+            VALUES (?, ?, ?, ?, ?, 'accepted', 'scheduled', ?, CURDATE())",
+            "iiiiis", $sub["user_id"], $sub["address_id"], $sub["waste_type_id"], $sub["company_id"], $subscriptionId, $date);
+    }
+}
+
+// Stops the user's regular pickups from $fromDate on.
+// Every plan pickup on or after that day is cancelled (also ones left from an older plan
+// the user switched away from), and the active plan's last day becomes the day before.
+function cancelPlan($db, $userId, $fromDate) {
+    run($db, "UPDATE pickup_requests SET status = 'cancelled'
+        WHERE user_id = ? AND request_type = 'scheduled' AND status = 'accepted' AND pickup_date >= ?", "is", $userId, $fromDate);
+
+    $plan = activePlan($db, $userId);
+    if (!$plan) return;
+    run($db, "UPDATE subscriptions SET status = 'cancelled', end_date = ? WHERE subscription_id = ?",
+        "si", date("Y-m-d", strtotime($fromDate . " -1 day")), $plan["subscription_id"]);
+
+    // Give back the money for months that had not started yet.
+    // Payment number 0 is the first month (from start_date), payment 1 the month after, and so on.
+    // A month that has already started is not refunded.
+    $payments = fetchAll($db, "SELECT payment_id FROM payments WHERE subscription_id = ? AND status = 'paid'
+        ORDER BY payment_id", "i", $plan["subscription_id"]);
+    foreach ($payments as $i => $p) {
+        $monthStart = date("Y-m-d", strtotime($plan["start_date"] . " +" . $i . " month"));
+        if ($monthStart >= $fromDate) {
+            run($db, "UPDATE payments SET status = 'refunded' WHERE payment_id = ?", "i", $p["payment_id"]);
+        }
+    }
+}
+
+// Puts the user on a plan for one month and makes its pickups.
+// The old plan keeps its pickups until the day before the new one starts.
+// Gives back the new subscription_id, or 0 when the plan does not exist.
+function subscribe($db, $userId, $planId, $addressId, $startDate) {
+    if (!fetchAll($db, "SELECT plan_id FROM collection_plans WHERE plan_id = ? AND is_active = 1", "i", $planId)) return 0;
+    cancelPlan($db, $userId, $startDate);
+
+    $endDate = monthEnd($startDate);
+    run($db, "INSERT INTO subscriptions (user_id, plan_id, address_id, start_date, end_date, status) VALUES (?, ?, ?, ?, ?, 'active')",
+        "iiiss", $userId, $planId, $addressId, $startDate, $endDate);
+    $subscriptionId = $db->insert_id;
+
+    addPlanPickups($db, $subscriptionId, $startDate, $endDate);
+    return $subscriptionId;
+}
+
+// Adds one more paid month to a running plan and makes the pickups for that month
+function renewPlan($db, $subscriptionId) {
+    $sub = fetchAll($db, "SELECT end_date FROM subscriptions WHERE subscription_id = ?", "i", $subscriptionId)[0];
+    $from = date("Y-m-d", strtotime($sub["end_date"] . " +1 day"));
+    $to = monthEnd($from);
+
+    run($db, "UPDATE subscriptions SET end_date = ? WHERE subscription_id = ?", "si", $to, $subscriptionId);
+    addPlanPickups($db, $subscriptionId, $from, $to);
+}
+
+// A plan only runs for the months that were paid for.
+// When the last paid day has passed, the plan becomes "expired".
+// We have no timer that runs at night, so this check runs on every page load instead.
+function expirePlans($db) {
+    run($db, "UPDATE subscriptions SET status = 'expired' WHERE status = 'active' AND end_date < CURDATE()");
 }
 
 // Every area the companies cover, each one only once.
@@ -88,12 +212,13 @@ function coveredAreas($db) {
     return $areas;
 }
 
-// The town with the most pickup requests, or "-" when there are none.
+// The town with the most pickups, or "-" when there are none.
+// Rejected and cancelled pickups do not count, because nobody went there.
 // Give a company id to look only at that company's requests.
 function popularCity($db, $companyId = 0) {
     $rows = fetchAll($db, "SELECT l.city, COUNT(*) AS total
         FROM pickup_requests r JOIN location_address l ON l.address_id = r.address_id
-        WHERE ? = 0 OR r.company_id = ?
+        WHERE r.status IN ('pending', 'accepted', 'completed') AND (? = 0 OR r.company_id = ?)
         GROUP BY l.city ORDER BY total DESC LIMIT 1", "ii", $companyId, $companyId);
     return $rows ? $rows[0]["city"] : "-";
 }
@@ -101,6 +226,12 @@ function popularCity($db, $companyId = 0) {
 // Words to show for the request type saved in the database
 function orderType($type) {
     return $type === "scheduled" ? "Scheduled pickup" : "Additional pickup";
+}
+
+// What a pickup costs, for the pickup lists. Scheduled pickups are paid for by the monthly plan.
+function feeText($pickup) {
+    if ($pickup["request_type"] === "scheduled") return "Included in plan";
+    return $pickup["amount"] === null ? "-" : "GH₵ " . e($pickup["amount"]);
 }
 
 // Checks the payment part of a form (payment_form.php).
@@ -136,3 +267,21 @@ function paymentMethodName($post) {
     if (($post["pay_method"] ?? "") === "momo") return "Mobile money (" . $post["momo_network"] . ")";
     return "Card";
 }
+
+// Checks the "Change password" form (password_form.php) and saves the new password.
+// Gives back an error message, or "" when the password was changed.
+function changePassword($db, $userId, $post) {
+    $old = $post["old_password"] ?? "";
+    $new = $post["new_password"] ?? "";
+    $row = fetchAll($db, "SELECT password FROM users WHERE user_id = ?", "i", $userId)[0];
+
+    if (!password_verify($old, $row["password"])) return "Your old password is wrong.";
+    if (strlen($new) < 8) return "New password must be at least 8 characters.";
+    if ($new !== ($post["confirm_password"] ?? "")) return "The two new passwords do not match.";
+
+    run($db, "UPDATE users SET password = ? WHERE user_id = ?", "si", password_hash($new, PASSWORD_DEFAULT), $userId);
+    return "";
+}
+
+// Runs on every page (see expirePlans above)
+expirePlans($db);
