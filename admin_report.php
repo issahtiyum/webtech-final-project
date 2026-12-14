@@ -10,7 +10,7 @@ function oneNumber($db, $sql) {
 }
 
 // ---------- Customers ----------
-$customers   = oneNumber($db, "SELECT COUNT(*) AS n FROM users WHERE role = 'client'");
+$customers   = oneNumber($db, "SELECT COUNT(*) AS n FROM users WHERE role = 'client' AND is_active = 1");
 $activeUsers = oneNumber($db, "SELECT COUNT(DISTINCT user_id) AS n FROM subscriptions WHERE status = 'active' AND start_date <= CURDATE()");
 $firstDay    = oneNumber($db, "SELECT MIN(date_requested) AS n FROM pickup_requests");
 

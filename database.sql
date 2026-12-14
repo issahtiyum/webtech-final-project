@@ -10,7 +10,10 @@ CREATE TABLE users (
     email VARCHAR(100) NOT NULL UNIQUE,
     phone VARCHAR(20) NOT NULL,
     password VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'collector', 'client') NOT NULL DEFAULT 'client'
+    role ENUM('admin', 'collector', 'client') NOT NULL DEFAULT 'client',
+    -- 0 = the admin removed this account. It cannot log in, and a removed company is hidden
+    -- from clients, but its old pickups and payments stay for the receipts and the report.
+    is_active TINYINT(1) NOT NULL DEFAULT 1
 );
 
 CREATE TABLE location_address (
@@ -77,7 +80,7 @@ CREATE TABLE subscriptions (
     -- The last day that has been paid for. Each monthly payment moves it one month later.
     -- When a plan is cancelled it becomes the last day of the plan.
     end_date DATE,
-    -- active = running, cancelled = the client stopped it,
+    -- active = running, cancelled = the client stopped it (or the admin removed the company),
     -- expired = the client did not pay for the next month
     status ENUM('active', 'cancelled', 'expired') NOT NULL DEFAULT 'active',
     FOREIGN KEY (user_id) REFERENCES users(user_id),
@@ -95,7 +98,7 @@ CREATE TABLE pickup_requests (
     subscription_id INT NULL,
     -- pending = waiting for the company, accepted = company said yes,
     -- rejected = company said no, completed = waste collected,
-    -- cancelled = the client's plan stopped before this date
+    -- cancelled = the client's plan stopped, or the admin removed the client or company, before this date
     status ENUM('pending', 'accepted', 'rejected', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     request_type ENUM('scheduled', 'immediate') NOT NULL DEFAULT 'immediate',
     pickup_date DATE NOT NULL,

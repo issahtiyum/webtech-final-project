@@ -55,9 +55,10 @@ function validDate($date) {
     return $d && $d->format("Y-m-d") === $date;
 }
 
-// The company_id of a collector login, or 0 when it has no company
+// The company_id of a collector login, or 0 when it has no company or the admin removed it
 function companyOf($db, $userId) {
-    $rows = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $userId);
+    $rows = fetchAll($db, "SELECT c.company_id FROM collection_companies c JOIN users u ON u.user_id = c.user_id
+        WHERE c.user_id = ? AND u.is_active = 1", "i", $userId);
     return $rows ? $rows[0]["company_id"] : 0;
 }
 
@@ -210,11 +211,60 @@ function rejectUnanswered($db) {
     $db->commit();
 }
 
+// The admin's "Remove" button. The account is switched off, not deleted,
+// so the old pickups and payments stay for the receipts and the report.
+// - A client: their plan stops like "Cancel my plan" (months not started are refunded).
+// - A company: its clients' plans stop today, and every month that is not over yet is
+//   refunded in full, because the client did nothing wrong. Its plans are hidden.
+// In both cases, pickups from today on are cancelled and paid extra pickups are refunded.
+function removeUser($db, $userId) {
+    $today = date("Y-m-d");
+    $companyId = companyOf($db, $userId); // 0 for a client
+
+    if ($companyId == 0) {
+        cancelPlan($db, $userId, $today);
+    } else {
+        // Every plan with this company that still has days left, also one the client
+        // is switching away from (cancelled, but running until the new plan starts)
+        $subs = fetchAll($db, "SELECT s.subscription_id, s.start_date
+            FROM subscriptions s JOIN collection_plans p ON p.plan_id = s.plan_id
+            WHERE p.company_id = ? AND s.status IN ('active', 'cancelled') AND s.end_date >= ?", "is", $companyId, $today);
+        foreach ($subs as $s) {
+            // Payment number 0 is the first month, payment 1 the month after, and so on
+            $payments = fetchAll($db, "SELECT payment_id FROM payments WHERE subscription_id = ? AND status = 'paid'
+                ORDER BY payment_id", "i", $s["subscription_id"]);
+            foreach ($payments as $i => $p) {
+                $monthStart = date("Y-m-d", strtotime($s["start_date"] . " +" . $i . " month"));
+                if (monthEnd($monthStart) >= $today) {
+                    run($db, "UPDATE payments SET status = 'refunded' WHERE payment_id = ?", "i", $p["payment_id"]);
+                }
+            }
+            run($db, "UPDATE subscriptions SET status = 'cancelled', end_date = ? WHERE subscription_id = ?",
+                "si", date("Y-m-d", strtotime($today . " -1 day")), $s["subscription_id"]);
+        }
+        run($db, "UPDATE collection_plans SET is_active = 0 WHERE company_id = ?", "i", $companyId);
+    }
+
+    // Pickups from today on, made by this client or sent to this company.
+    // The refund first, while the pickups are still easy to find.
+    run($db, "UPDATE payments SET status = 'refunded' WHERE status = 'paid' AND request_id IN
+        (SELECT request_id FROM pickup_requests
+         WHERE (user_id = ? OR company_id = ?) AND status IN ('pending', 'accepted') AND pickup_date >= ?)",
+        "iis", $userId, $companyId, $today);
+    run($db, "UPDATE pickup_requests SET status = 'cancelled'
+        WHERE (user_id = ? OR company_id = ?) AND status IN ('pending', 'accepted') AND pickup_date >= ?",
+        "iis", $userId, $companyId, $today);
+
+    run($db, "UPDATE users SET is_active = 0 WHERE user_id = ?", "i", $userId);
+}
+
 // Every area the companies cover, each one only once.
 // collection_companies.areas holds text like "Osu, Madina", so we split it at the commas.
 function coveredAreas($db) {
     $areas = [];
-    foreach (fetchAll($db, "SELECT areas FROM collection_companies") as $row) {
+    // Removed companies do not cover anything any more
+    foreach (fetchAll($db, "SELECT c.areas FROM collection_companies c
+        JOIN users u ON u.user_id = c.user_id WHERE u.is_active = 1") as $row) {
         foreach (explode(",", $row["areas"]) as $area) {
             $area = trim($area);
             if ($area != "" && !in_array($area, $areas)) $areas[] = $area;

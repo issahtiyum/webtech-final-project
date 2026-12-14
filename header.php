@@ -17,7 +17,7 @@ $role = $_SESSION["role"];
 
 // The admin may have removed this account while it was logged in. Then log it out.
 // A collector also needs its company, because every collector page uses $companyId.
-$stillHere = fetchAll($db, "SELECT user_id FROM users WHERE user_id = ?", "i", $userId);
+$stillHere = fetchAll($db, "SELECT user_id FROM users WHERE user_id = ? AND is_active = 1", "i", $userId);
 $companyId = $role === "collector" ? companyOf($db, $userId) : 0;
 if (!$stillHere || ($role === "collector" && $companyId == 0)) {
     session_destroy();

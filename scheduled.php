@@ -16,22 +16,36 @@ if (($_POST["action"] ?? "") === "cancel") {
 
 
 $plan = activePlan($db, $userId);
-// When there is no plan: the last plan that ran out because a month was not paid (if any)
+// When there is no plan, the last plan, to say why it stopped:
+// $expired = a month was not paid, $companyLeft = the admin removed the company
 $expired = null;
+$companyLeft = null;
 if (!$plan) {
-    $rows = fetchAll($db, "SELECT s.status, s.end_date, p.plan_id, p.plan_name, p.is_active, c.company_name
+    $rows = fetchAll($db, "SELECT s.subscription_id, s.status, s.end_date, p.plan_id, p.plan_name, p.is_active,
+            c.company_name, u.is_active AS company_active
         FROM subscriptions s
         JOIN collection_plans p ON p.plan_id = s.plan_id
         JOIN collection_companies c ON c.company_id = p.company_id
+        JOIN users u ON u.user_id = c.user_id
         WHERE s.user_id = ? ORDER BY s.subscription_id DESC LIMIT 1", "i", $userId);
-    if ($rows && $rows[0]["status"] === "expired") $expired = $rows[0];
+    if ($rows && !$rows[0]["company_active"]) {
+        $companyLeft = $rows[0];
+        // SUM() gives null when nothing was refunded, so "?? 0" turns that into 0
+        $companyLeft["refunded"] = fetchAll($db, "SELECT SUM(amount) AS n FROM payments
+            WHERE subscription_id = ? AND status = 'refunded'", "i", $companyLeft["subscription_id"])[0]["n"] ?? 0;
+    } elseif ($rows && $rows[0]["status"] === "expired") {
+        $expired = $rows[0];
+    }
 }
 $allPlans = fetchAll($db, "SELECT p.*, c.company_name, c.immediate_pickup_days
     FROM collection_plans p JOIN collection_companies c ON c.company_id = p.company_id
     WHERE p.is_active = 1
     ORDER BY c.company_name");
 // Extra pickups can be ordered from any company, with or without a plan
-$companies = fetchAll($db, "SELECT company_id, company_name, immediate_pickup_days FROM collection_companies ORDER BY company_name");
+// (companies the admin removed are left out)
+$companies = fetchAll($db, "SELECT c.company_id, c.company_name, c.immediate_pickup_days
+    FROM collection_companies c JOIN users u ON u.user_id = c.user_id
+    WHERE u.is_active = 1 ORDER BY c.company_name");
 ?>
         <h1>Scheduled pick up</h1>
 
@@ -66,6 +80,11 @@ $companies = fetchAll($db, "SELECT company_id, company_name, immediate_pickup_da
                 <button class="button button-danger" type="submit">Cancel my plan</button>
             </form>
         </section>
+        <?php } elseif ($companyLeft) { ?>
+        <p class="form-message bad">Your plan <?= e($companyLeft["company_name"]) ?> · <?= e($companyLeft["plan_name"]) ?> ended on
+           <?= date("l, jS F Y", strtotime($companyLeft["end_date"])) ?> because <?= e($companyLeft["company_name"]) ?> has left Nyansapo.
+           <?php if ($companyLeft["refunded"] > 0) { ?>GH₵ <?= number_format($companyLeft["refunded"], 2) ?> was refunded to you.<?php } ?>
+           Choose a new plan below.</p>
         <?php } elseif ($expired) { ?>
         <p>Your plan <?= e($expired["company_name"]) ?> · <?= e($expired["plan_name"]) ?> stopped on
            <?= date("l, jS F Y", strtotime($expired["end_date"])) ?> because the next month was not paid.</p>

@@ -9,8 +9,10 @@ $pickupFee = 25; // GH₵ per pickup date, the same for every company. Change it
 
 // Extra pickups can be ordered from any company, with or without a plan
 $companyId = (int)($_GET["company_id"] ?? $_POST["company_id"] ?? 0);
-$found = fetchAll($db, "SELECT company_id, company_name, description, immediate_pickup_days
-    FROM collection_companies WHERE company_id = ?", "i", $companyId);
+// "is_active = 1": a company the admin removed takes no new orders
+$found = fetchAll($db, "SELECT c.company_id, c.company_name, c.description, c.immediate_pickup_days
+    FROM collection_companies c JOIN users u ON u.user_id = c.user_id
+    WHERE c.company_id = ? AND u.is_active = 1", "i", $companyId);
 if (!$found) {
     header("Location: scheduled.php");
     exit;

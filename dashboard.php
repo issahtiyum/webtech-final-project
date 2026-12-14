@@ -20,59 +20,42 @@ $needRole = "admin";
 $pageTitle = "Dashboard";
 include "header.php";
 
-// ---------- "Remove" button ----------
-// A user is linked to other tables (addresses, requests, plans...), and MySQL will not
-// delete the user while those rows still point at them. So we delete those rows first.
+// ---------- "Remove" and "Restore" buttons ----------
+// Removing switches the account off instead of deleting it (see removeUser in db.php),
+// so the receipts and the report keep every old pickup and payment.
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $removeId = (int)($_POST["user_id"] ?? 0);
+    $targetId = (int)($_POST["user_id"] ?? 0);
+    $action = $_POST["action"] ?? "";
 
-    // Only clients and collectors can be removed, never an admin
-    $target = fetchAll($db, "SELECT user_id FROM users WHERE user_id = ? AND role != 'admin'", "i", $removeId);
+    // Only clients and collectors can be removed or restored, never an admin
+    $target = fetchAll($db, "SELECT user_id, is_active FROM users WHERE user_id = ? AND role != 'admin'", "i", $targetId);
     if (!$target) {
         header("Location: dashboard.php");
         exit;
     }
 
-    // If the user is a collector, find their company (clients have none)
-    $company = fetchAll($db, "SELECT company_id FROM collection_companies WHERE user_id = ?", "i", $removeId);
-
-    // All the deletes below happen together: if one fails, nothing is deleted
-    $db->begin_transaction();
-    if ($company) {
-        $companyId = $company[0]["company_id"];
-        // Payments and requests made to this company
-        run($db, "DELETE FROM payments WHERE request_id IN
-            (SELECT request_id FROM pickup_requests WHERE company_id = ?)", "i", $companyId);
-        run($db, "DELETE FROM pickup_requests WHERE company_id = ?", "i", $companyId);
-        // Clients subscribed to this company's plans, then the plans and the company
-        run($db, "DELETE FROM payments WHERE subscription_id IN (SELECT subscription_id FROM subscriptions WHERE plan_id IN
-            (SELECT plan_id FROM collection_plans WHERE company_id = ?))", "i", $companyId);
-        run($db, "DELETE FROM subscriptions WHERE plan_id IN
-            (SELECT plan_id FROM collection_plans WHERE company_id = ?)", "i", $companyId);
-        run($db, "DELETE FROM collection_plans WHERE company_id = ?", "i", $companyId);
-        run($db, "DELETE FROM collection_companies WHERE company_id = ?", "i", $companyId);
+    if ($action === "remove" && $target[0]["is_active"]) {
+        // The plans, pickups and refunds change together: if one fails, nothing changes
+        $db->begin_transaction();
+        removeUser($db, $targetId);
+        $db->commit();
+        header("Location: dashboard.php?removed=1");
+        exit;
     }
-
-    // Things the user made themselves (for clients)
-    run($db, "DELETE FROM payments WHERE request_id IN
-        (SELECT request_id FROM pickup_requests WHERE user_id = ?)", "i", $removeId);
-    run($db, "DELETE FROM pickup_requests WHERE user_id = ?", "i", $removeId);
-    run($db, "DELETE FROM payments WHERE subscription_id IN
-        (SELECT subscription_id FROM subscriptions WHERE user_id = ?)", "i", $removeId);
-    run($db, "DELETE FROM subscriptions WHERE user_id = ?", "i", $removeId);
-    run($db, "DELETE FROM location_address WHERE user_id = ?", "i", $removeId);
-
-    // Finally the user
-    run($db, "DELETE FROM users WHERE user_id = ?", "i", $removeId);
-    $db->commit();
-
-    header("Location: dashboard.php?removed=1");
+    if ($action === "restore") {
+        // The account can log in again. A company's old plans stay hidden: it adds them again itself.
+        run($db, "UPDATE users SET is_active = 1 WHERE user_id = ?", "i", $targetId);
+        header("Location: dashboard.php?restored=1");
+        exit;
+    }
+    header("Location: dashboard.php");
     exit;
 }
 
 // ---------- Numbers for the "User statistics" boxes ----------
-$totalClients   = fetchAll($db, "SELECT COUNT(*) AS n FROM users WHERE role = 'client'")[0]["n"];
-$totalCompanies = fetchAll($db, "SELECT COUNT(*) AS n FROM collection_companies")[0]["n"];
+// Removed accounts are not counted
+$totalClients   = fetchAll($db, "SELECT COUNT(*) AS n FROM users WHERE role = 'client' AND is_active = 1")[0]["n"];
+$totalCompanies = fetchAll($db, "SELECT COUNT(*) AS n FROM users WHERE role = 'collector' AND is_active = 1")[0]["n"];
 $activeUsers    = fetchAll($db, "SELECT COUNT(DISTINCT user_id) AS n FROM subscriptions WHERE status = 'active' AND start_date <= CURDATE()")[0]["n"];
 $pendingCount   = fetchAll($db, "SELECT COUNT(*) AS n FROM pickup_requests WHERE status = 'pending'")[0]["n"];
 $completedCount = fetchAll($db, "SELECT COUNT(*) AS n FROM pickup_requests WHERE status = 'completed'")[0]["n"];
@@ -84,11 +67,13 @@ $moneyPaid      = fetchAll($db, "SELECT SUM(amount) AS n FROM payments WHERE sta
 $areas          = coveredAreas($db);
 $popular        = popularCity($db);
 
-// ---------- Companies, with how many requests each one has ----------
+// ---------- Companies, with how many requests each one has (removed ones are left out) ----------
 $companies = fetchAll($db, "SELECT c.company_name, c.email, c.contact_phone, c.areas,
         COUNT(r.request_id) AS total_requests
     FROM collection_companies c
+    JOIN users u ON u.user_id = c.user_id
     LEFT JOIN pickup_requests r ON r.company_id = c.company_id
+    WHERE u.is_active = 1
     GROUP BY c.company_id
     ORDER BY c.company_name");
 
@@ -103,13 +88,16 @@ $plans = fetchAll($db, "SELECT p.plan_name, p.price, p.pickup_days, c.company_na
     ORDER BY c.company_name");
 
 // ---------- Every user account ----------
-$users = fetchAll($db, "SELECT user_id, full_name, email, phone, role FROM users ORDER BY role, full_name");
+$users = fetchAll($db, "SELECT user_id, full_name, email, phone, role, is_active FROM users ORDER BY role, full_name");
 ?>
         <h1 class="center">Hello Admin!</h1>
         <p class="intro center">Welcome, <?= e($_SESSION["name"]) ?>. Here is what is happening on Nyansapo.</p>
 
         <?php if (isset($_GET["removed"])) { ?>
-        <p class="form-message good">The user has been removed.</p>
+        <p class="form-message good">The user has been removed. Their old pickups and payments are kept, and anything they had paid for ahead was refunded.</p>
+        <?php } ?>
+        <?php if (isset($_GET["restored"])) { ?>
+        <p class="form-message good">The user has been restored and can log in again.</p>
         <?php } ?>
         <?php if (isset($_GET["added"])) { ?>
         <p class="form-message good">The company has been added. It can now log in.</p>
@@ -190,21 +178,30 @@ $users = fetchAll($db, "SELECT user_id, full_name, email, phone, role FROM users
         <h2 class="spaced">All users</h2>
         <div class="table-scroll">
         <table>
-            <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Action</th></tr>
+            <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Action</th></tr>
             <?php foreach ($users as $u) { ?>
             <tr>
                 <td><?= e($u["full_name"]) ?></td>
                 <td><?= e($u["email"]) ?></td>
                 <td><?= e($u["phone"]) ?></td>
                 <td><?= e($u["role"]) ?></td>
+                <td><?= $u["is_active"] ? "Active" : "Removed" ?></td>
                 <td>
-                    <?php if ($u["role"] !== "admin") { ?>
+                    <?php if ($u["role"] !== "admin" && $u["is_active"]) { ?>
                     <!-- confirm() shows an "Are you sure?" box. Clicking Cancel stops the form. -->
                     <form method="post" class="inline-form"
-                        onsubmit="return confirm('Remove this user? This also deletes their requests<?= $u["role"] === "collector" ? ", company and plans" : "" ?>.');">
+                        onsubmit="return confirm('Remove this user? They can no longer log in<?= $u["role"] === "collector" ? ", their plans are hidden and their clients\' plans stop with a refund" : " and their plan stops" ?>.');">
                         <?= tokenField() ?>
+                        <input type="hidden" name="action" value="remove">
                         <input type="hidden" name="user_id" value="<?= $u["user_id"] ?>">
                         <button class="button button-small button-danger" type="submit">Remove</button>
+                    </form>
+                    <?php } elseif ($u["role"] !== "admin") { ?>
+                    <form method="post" class="inline-form">
+                        <?= tokenField() ?>
+                        <input type="hidden" name="action" value="restore">
+                        <input type="hidden" name="user_id" value="<?= $u["user_id"] ?>">
+                        <button class="button button-small" type="submit">Restore</button>
                     </form>
                     <?php } ?>
                 </td>
