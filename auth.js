@@ -1,6 +1,5 @@
 // Checks the sign up and login forms before they are sent.
-// signup.php and login.php exist now, so the form goes to PHP after the checks pass.
-const backendReady = true;
+// When the checks pass, the form goes to signup.php or login.php.
 
 const signupForm = document.querySelector("#signup-form");
 const loginForm = document.querySelector("#login-form");
@@ -58,27 +57,23 @@ function loginError(form) {
     return "";
 }
 
-function handleSubmit(event, form, findError, demoText) {
+function handleSubmit(event, form, findError) {
     const error = findError(form);
 
     if (error) {
         event.preventDefault();
         showMessage(error, false);
-    } else if (!backendReady) {
-        // Backend switched off, so stop here and show a demo message.
-        event.preventDefault();
-        showMessage(demoText, true);
     }
 }
 
 if (signupForm) {
     signupForm.addEventListener("submit", (event) => {
-        handleSubmit(event, signupForm, signupError, "Details look good. This is a demo, so no account was created.");
+        handleSubmit(event, signupForm, signupError);
     });
 }
 
 if (loginForm) {
     loginForm.addEventListener("submit", (event) => {
-        handleSubmit(event, loginForm, loginError, "Details look good. This is a demo, so nobody was logged in.");
+        handleSubmit(event, loginForm, loginError);
     });
 }

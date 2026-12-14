@@ -15,4 +15,6 @@ fetch("session.php")
                 link.href = "logout.php";
             }
         }
-    });
+    })
+    // If session.php cannot be reached, just keep the normal Login and Sign up links
+    .catch(() => {});

@@ -55,9 +55,19 @@ areaForm.addEventListener("submit", async (event) => {
         return;
     }
 
-    const response = await fetch("get_plans.php?area=" + encodeURIComponent(area));
-    const data = await response.json();
-    const matches = data.plans;
+    // If the server cannot be reached or sends back an error, say so instead of doing nothing
+    let matches;
+    try {
+        const response = await fetch("get_plans.php?area=" + encodeURIComponent(area));
+        if (!response.ok) throw new Error("Server error");
+        const data = await response.json();
+        matches = data.plans;
+    } catch (error) {
+        results.hidden = false;
+        planList.replaceChildren();
+        resultStatus.textContent = "Sorry, we could not load the plans. Please try again.";
+        return;
+    }
     pickupForm.hidden = true;
     selectedPlan = null;
     planList.replaceChildren(...matches.map(createPlanCard));
@@ -80,8 +90,15 @@ pickupForm.addEventListener("submit", async (event) => {
     const formData = new FormData();
     formData.append("plan_id", selectedPlan.plan_id);
     formData.append("start_date", pickupDate.value);
-    const response = await fetch("subscribe.php", { method: "POST", body: formData });
-    const data = await response.json();
+    let data;
+    try {
+        const response = await fetch("subscribe.php", { method: "POST", body: formData });
+        if (!response.ok) throw new Error("Server error");
+        data = await response.json();
+    } catch (error) {
+        resultStatus.textContent = "Sorry, something went wrong. Please try again.";
+        return;
+    }
 
     resultStatus.textContent = data.message;
     resultStatus.scrollIntoView();

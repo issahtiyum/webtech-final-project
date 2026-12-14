@@ -3,13 +3,15 @@ const addDayButton = document.querySelector("#add-day");
 const dateList = document.querySelector("#date-list");
 const total = document.querySelector("#total");
 const fee = Number(total.dataset.fee);
+const maxDays = 10; // order.php allows at most 10 dates
 
+// The same date twice is only charged once (order.php skips repeats), so count each date once
 function updateTotal() {
-    let days = 0;
+    const dates = [];
     for (const input of dateList.querySelectorAll("input")) {
-        if (input.value) days++;
+        if (input.value && !dates.includes(input.value)) dates.push(input.value);
     }
-    total.textContent = (fee * Math.max(days, 1)).toFixed(2);
+    total.textContent = (fee * Math.max(dates.length, 1)).toFixed(2);
 }
 
 addDayButton.addEventListener("click", () => {
@@ -18,6 +20,7 @@ addDayButton.addEventListener("click", () => {
     box.removeAttribute("id");
     box.required = false;
     dateList.append(box);
+    if (dateList.querySelectorAll("input").length >= maxDays) addDayButton.hidden = true;
 });
 
 dateList.addEventListener("change", updateTotal);
